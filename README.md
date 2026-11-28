@@ -11,7 +11,7 @@ Async Rust client, streaming MessagePack-RPC codec, and virtual serial monitor s
 - [`arduino-libraries/Arduino_RouterBridge`](https://github.com/arduino-libraries/Arduino_RouterBridge) (`Bridge` / `Monitor` RPC & TCP monitor semantics)
 - [`arduino-libraries/Arduino_RPClite`](https://github.com/arduino-libraries/Arduino_RPClite) (MessagePack-RPC framing, `[code, traceback]` wire errors, `0x00` / `0xFB..=0xFF` error codes, parameter type validation)
 
-> **Disclaimer:** This is an unofficial community crate and is not affiliated with or endorsed by Arduino s.r.l.
+> **Disclaimer:** This is an unofficial community crate and is not affiliated with, sponsored by, or endorsed by Arduino or Qualcomm. "Arduino" is a registered trademark of its respective owners.
 
 ## Installation
 
