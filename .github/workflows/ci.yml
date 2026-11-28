@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check-and-test:
+    name: Format, Clippy, Test & Docs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run Clippy
+        run: cargo clippy --all-features --all-targets -- -D warnings
+
+      - name: Check feature matrix
+        run: |
+          cargo check --no-default-features
+          cargo check --no-default-features --features serde
+          cargo check --no-default-features --features tracing
+
+      - name: Run tests
+        run: |
+          cargo test --no-default-features
+          cargo test --all-features
+
+      - name: Check documentation
+        run: |
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-default-features --no-deps
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+          RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps

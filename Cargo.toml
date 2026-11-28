@@ -1,11 +1,11 @@
 [package]
 name = "arduino-router"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT OR Apache-2.0"
 description = "Async MessagePack-RPC client, streaming codec, and virtual serial monitor for Arduino Router (Arduino_RouterBridge / Arduino_RPClite)"
-repository = "https://github.com/manchoz/tactus"
+repository = "https://github.com/manchoz/arduino-router-rs"
 documentation = "https://docs.rs/arduino-router"
 readme = "README.md"
 keywords = ["arduino", "msgpack", "rpc", "arduino-router", "embedded"]

@@ -2,7 +2,7 @@
 
 [![Crates.io](https://img.shields.io/crates/v/arduino-router.svg)](https://crates.io/crates/arduino-router)
 [![Docs.rs](https://docs.rs/arduino-router/badge.svg)](https://docs.rs/arduino-router)
-[![CI](https://github.com/manchoz/tactus/actions/workflows/ci.yml/badge.svg)](https://github.com/manchoz/tactus/actions/workflows/ci.yml)
+[![CI](https://github.com/manchoz/arduino-router-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/manchoz/arduino-router-rs/actions/workflows/ci.yml)
 [![License](https://img.shields.io/crates/l/arduino-router.svg)](https://crates.io/crates/arduino-router)
 
 Async Rust client, streaming MessagePack-RPC codec, and virtual serial monitor stream conforming to:
@@ -185,9 +185,9 @@ assert_eq!(consumed, buf.len());
 ## Running Examples
 
 ```sh
-cargo run -p arduino-router --example basic_client
-cargo run -p arduino-router --example provide_handler
-cargo run -p arduino-router --example monitor
+cargo run --example basic_client
+cargo run --example provide_handler
+cargo run --example monitor
 ```
 
 ## Protocol Conformance Summary
@@ -203,7 +203,7 @@ cargo run -p arduino-router --example monitor
 
 Dual-licensed under either of:
 
-- MIT License ([LICENSE-MIT](https://github.com/manchoz/tactus/blob/main/crates/arduino-router/LICENSE-MIT))
-- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/manchoz/tactus/blob/main/crates/arduino-router/LICENSE-APACHE))
+- MIT License ([LICENSE-MIT](https://github.com/manchoz/arduino-router-rs/blob/main/LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/manchoz/arduino-router-rs/blob/main/LICENSE-APACHE))
 
 at your option.
