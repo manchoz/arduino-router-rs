@@ -51,3 +51,12 @@ cargo run --example basic_client
 cargo run --example provide_handler
 cargo run --example monitor
 ```
+
+## UNO Q & VENTUNO Q Notes
+
+- **`LED_BUILTIN` is active-low** (`LOW` = on, `HIGH` = off) on both UNO Q and VENTUNO Q (`arduino:zephyr` `1.1.0`).
+- **Use `Bridge.provide_safe`** whenever an MCU RPC callback shares state with `loop()` (see [`SerdeConfig.ino`](arduino/SerdeConfig/SerdeConfig.ino)).
+- **`MSGPACK_DEFINE_MAP` requires key-value pairs** in Arduino's `MsgPack` library when pairing C++ structs with Rust `Serde<T>`.
+- **`ventunoq` profile** requires `arduino:zephyr >= 1.1.0`.
+
+See [docs/arduino-q-interop.md](../docs/arduino-q-interop.md) for the full interop reference.

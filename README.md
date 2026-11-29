@@ -13,6 +13,16 @@ Async Rust client, streaming MessagePack-RPC codec, and virtual serial monitor s
 
 > **Disclaimer:** This is an unofficial community crate and is not affiliated with, sponsored by, or endorsed by Arduino or Qualcomm. "Arduino" is a registered trademark of its respective owners.
 
+## Architecture (Arduino UNO Q & VENTUNO Q)
+
+```text
++-----------------------+    Unix / TCP     +------------------+     UART      +--------------------------+
+| Rust App (Linux MPU)  | <===============> |  arduino-router  | <===========> | STM32 MCU Sketch (.ino)  |
+| Client/ManagedClient  | /var/run/arduino- |   (Go daemon)    |    Serial1    |  Arduino_RouterBridge    |
+| MonitorStream         |   router.sock     |  127.0.0.1:7500  |               |  Bridge / Monitor        |
++-----------------------+                   +------------------+               +--------------------------+
+```
+
 ## Installation
 
 ```sh
@@ -171,8 +181,12 @@ assert_eq!(consumed, buf.len());
 - **1-argument tuples need a trailing comma:** use `()` for 0 args, `(arg,)` for 1 arg, up to 8-tuples, or `Vec<Value>` for dynamic/more args.
 - **`Bytes` vs `Vec<u8>`:** `Vec<u8>` encodes as a MessagePack `Array` of `u8` (for `Arduino_RPClite`), whereas `Bytes` encodes as MessagePack `Bin` (required by `mon/write` and binary RPCs).
 - **Strict `f32` (`0xca`) vs `f64` (`0xcb`):** C++ `Arduino_RPClite` rejects `f64` when a sketch method expects `float` with `ErrorCode::MalformedCall` (`253`). Pass `f32` / `Value::F32` when targeting C++ `float`.
-- **Handler concurrency & re-entrancy:** `ClientConfig::max_concurrent_handlers` defaults to `32`; set `<= 1` for strict FIFO order (re-entrant `client.call(...)` inside a handler never deadlocks). Both requests and notifications invoke registered handlers.
+- **`Serde<T>` ↔ C++ `MSGPACK_DEFINE_MAP`:** Arduino's `MsgPack` library requires explicit alternating `key, value` fields in `MSGPACK_DEFINE_MAP` (see [examples/serde_config.rs](https://github.com/manchoz/arduino-router-rs/blob/main/examples/serde_config.rs) and [examples/arduino/SerdeConfig/SerdeConfig.ino](https://github.com/manchoz/arduino-router-rs/blob/main/examples/arduino/SerdeConfig/SerdeConfig.ino)).
+- **MCU threading (`Bridge.provide_safe`) & `LED_BUILTIN`:** `Bridge.provide` runs on a background Zephyr thread—use `Bridge.provide_safe` when callbacks share state with `loop()`, and never call `Bridge.call` inside an MCU callback. On UNO Q and VENTUNO Q, `LED_BUILTIN` is active-low (`LOW` = on, `HIGH` = off).
+- **Handler concurrency & re-entrancy (Rust side):** `ClientConfig::max_concurrent_handlers` defaults to `32`; set `<= 1` for strict FIFO order (re-entrant `client.call(...)` inside a handler never deadlocks). Both requests and notifications invoke registered handlers.
 - **MCU UART bandwidth:** Keep high-rate clocks or sub-millisecond telemetry off the router socket—the underlying MCU link is typically a UART serial bridge.
+
+For full wire, threading, and board details, see [docs/arduino-q-interop.md](https://github.com/manchoz/arduino-router-rs/blob/main/docs/arduino-q-interop.md).
 
 ## Feature Flags
 
@@ -184,7 +198,7 @@ assert_eq!(consumed, buf.len());
 
 ## Running Examples (Rust + Arduino UNO Q / VENTUNO Q)
 
-Every Rust example has a paired, board-agnostic Arduino sketch under `examples/arduino/` with a `sketch.yaml` project file (`unoq` default profile + `ventunoq` profile). See [examples/README.md](examples/README.md) for the full list and `arduino-cli` upload instructions.
+Every Rust example has a paired, board-agnostic Arduino sketch under `examples/arduino/` with a `sketch.yaml` project file (`unoq` default profile + `ventunoq` profile). See [examples/README.md](https://github.com/manchoz/arduino-router-rs/blob/main/examples/README.md) for the full list and `arduino-cli` upload instructions.
 
 ```sh
 # Flash a companion sketch (default profile: Arduino UNO Q; add `-m ventunoq` for VENTUNO Q)
@@ -210,6 +224,13 @@ cargo run --example monitor
   - `1..=6`: `InvalidParams`, `MethodNotAvailable`, `FailedToSendRequest`, `RouterGenericError`, `RouteAlreadyExists`, `BufferLimitExceeded`.
   - `0x00` & `0xFB..=0xFF`: `NoError` (`0`), `Timeout` (`251`), `ParsingError` (`252`), `MalformedCall` (`253`), `FunctionNotFound` (`254`), `GenericError` (`255`).
 - **Monitor API:** `MonitorStream` (`127.0.0.1:7500`) plus `mon/connected`, `mon/read`, `mon/write`, `mon/reset`.
+
+## Documentation & Contributing
+
+- [examples/README.md](https://github.com/manchoz/arduino-router-rs/blob/main/examples/README.md) — Paired Rust + Arduino UNO Q / VENTUNO Q examples and `arduino-cli` upload guide.
+- [docs/arduino-q-interop.md](https://github.com/manchoz/arduino-router-rs/blob/main/docs/arduino-q-interop.md) — Wire, threading, `MSGPACK_DEFINE_MAP`, and hardware interop reference.
+- [docs/releasing.md](https://github.com/manchoz/arduino-router-rs/blob/main/docs/releasing.md) — crates.io Trusted Publishing workflow and release checklist.
+- [AGENTS.md](https://github.com/manchoz/arduino-router-rs/blob/main/AGENTS.md) ([CLAUDE.md](https://github.com/manchoz/arduino-router-rs/blob/main/CLAUDE.md)) — Concise operational guide for AI coding agents.
 
 ## License
 

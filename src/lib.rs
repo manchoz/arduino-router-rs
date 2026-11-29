@@ -35,9 +35,14 @@
 //! - **Handler concurrency & dispatch:** `ClientConfig::max_concurrent_handlers` defaults to
 //!   `32`; set `<= 1` for strict FIFO dispatch (re-entrant outbound `call`s inside a handler never
 //!   deadlock). Both incoming RPC requests and notifications invoke registered handlers.
-//! - **Outbound `Serde<T>` errors:** `Client::call`, `Client::notify`, and `provide` handler
-//!   returns propagate serialization failures (for example `i128`/`u128` outside 64-bit bounds)
-//!   as `Error::Conversion` or [`ErrorCode::GenericError`].
+//! - **Outbound `Serde<T>` errors & `MSGPACK_DEFINE_MAP`:** `Client::call`, `Client::notify`, and
+//!   `provide` handler returns propagate serialization failures (for example `i128`/`u128`
+//!   outside 64-bit bounds) as `Error::Conversion` or [`ErrorCode::GenericError`]. When pairing
+//!   `Serde<T>` structs with Arduino's `MsgPack` library, `MSGPACK_DEFINE_MAP` requires explicit
+//!   alternating `key, value` fields in matching order.
+//! - **MCU callback threading:** In `Arduino_RouterBridge`, `Bridge.provide` runs on a background
+//!   Zephyr thread; use `Bridge.provide_safe` whenever a sketch callback shares state with
+//!   `loop()`.
 //!
 //! ## Examples
 //!
