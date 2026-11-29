@@ -1,6 +1,6 @@
 [package]
 name = "arduino-router"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT OR Apache-2.0"
@@ -27,7 +27,7 @@ tracing = { version = "0.1", optional = true }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "io-std", "signal", "sync", "time"] }
 
 [[example]]
 name = "basic_client"
@@ -40,3 +40,19 @@ required-features = ["tokio"]
 [[example]]
 name = "monitor"
 required-features = ["tokio"]
+
+[[example]]
+name = "led_blink"
+required-features = ["tokio"]
+
+[[example]]
+name = "sensor_stream"
+required-features = ["tokio"]
+
+[[example]]
+name = "monitor_echo"
+required-features = ["tokio"]
+
+[[example]]
+name = "serde_config"
+required-features = ["tokio", "serde"]

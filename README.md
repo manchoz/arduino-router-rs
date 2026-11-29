@@ -182,9 +182,21 @@ assert_eq!(consumed, buf.len());
 | `serde` | No | Zero-extra-dependency `serde` conversion via `Serde<T>`, `to_value`, and `from_value`. |
 | `tracing` | No | Emits structured connection/RPC diagnostics through the `tracing` crate. |
 
-## Running Examples
+## Running Examples (Rust + Arduino UNO Q / VENTUNO Q)
+
+Every Rust example has a paired, board-agnostic Arduino sketch under `examples/arduino/` with a `sketch.yaml` project file (`unoq` default profile + `ventunoq` profile). See [examples/README.md](examples/README.md) for the full list and `arduino-cli` upload instructions.
 
 ```sh
+# Flash a companion sketch (default profile: Arduino UNO Q; add `-m ventunoq` for VENTUNO Q)
+arduino-cli compile --upload examples/arduino/LedBlink
+
+# Run the paired Rust example
+cargo run --example led_blink
+cargo run --example sensor_stream
+cargo run --example monitor_echo
+cargo run --example serde_config --features serde
+
+# Core examples (also paired with sketches in examples/arduino/)
 cargo run --example basic_client
 cargo run --example provide_handler
 cargo run --example monitor

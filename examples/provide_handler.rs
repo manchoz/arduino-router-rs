@@ -1,4 +1,6 @@
-use std::time::Duration;
+//! Exposes `math/add` and `math/div` RPC handlers using `ManagedClient`.
+//!
+//! Companion Arduino sketch: `examples/arduino/ProvideHandler/ProvideHandler.ino`.
 
 use arduino_router::{LifecycleEvent, ManagedClient, ReconnectPolicy, RpcError};
 
@@ -11,12 +13,19 @@ async fn main() {
 
     let managed = builder
         .reconnect_policy(ReconnectPolicy::default())
-        .provide("math/add", |a: i32, b: i32| async move { a + b })
+        .provide("math/add", |a: i32, b: i32| async move {
+            let sum = a + b;
+            println!("math/add({a}, {b}) -> {sum}");
+            sum
+        })
         .provide("math/div", |a: f64, b: f64| async move {
             if b == 0.0 {
+                println!("math/div({a}, {b}) -> error: division by zero");
                 Err(RpcError::invalid_params("division by zero"))
             } else {
-                Ok(a / b)
+                let quotient = a / b;
+                println!("math/div({a}, {b}) -> {quotient}");
+                Ok(quotient)
             }
         })
         .spawn();
@@ -25,7 +34,9 @@ async fn main() {
     let monitor = tokio::spawn(async move {
         while let Ok(ev) = events.recv().await {
             match ev {
-                LifecycleEvent::Connected => println!("Bridge connected and routes registered"),
+                LifecycleEvent::Connected => {
+                    println!("Bridge connected and routes registered (press Ctrl+C to quit)");
+                }
                 LifecycleEvent::Disconnected { reason } => println!("Disconnected: {reason}"),
                 LifecycleEvent::ConnectFailed { error, next_retry } => {
                     println!("Connect failed ({error}); retrying in {next_retry:?}");
@@ -37,7 +48,8 @@ async fn main() {
         }
     });
 
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    let _ = tokio::signal::ctrl_c().await;
+    println!("\nShutting down...");
     managed.shutdown().await;
     let _ = monitor.await;
 }
