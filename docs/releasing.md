@@ -10,6 +10,7 @@ Releases are published to [crates.io](https://crates.io/crates/arduino-router) v
   1. Verifies that the pushed tag (stripped of `v`) matches `version` in [`Cargo.toml`](../Cargo.toml).
   2. Exchanges the GitHub OIDC token for a short-lived crates.io token via `rust-lang/crates-io-auth-action@v1` (auto-revoked in the action's post step).
   3. Runs `cargo publish` *(without `--locked`, since `Cargo.lock` is gitignored)*.
+- **Job 3 (`github-release`):** After `publish` succeeds, creates the matching GitHub Release (`arduino-router vX.Y.Z`) with auto-generated release notes and a crates.io link (`permissions: contents: write`).
 
 ## Release Checklist
 
