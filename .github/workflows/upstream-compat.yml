@@ -1,0 +1,332 @@
+name: Upstream Compatibility
+
+on:
+  schedule:
+    # Weekly on Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      arduino_router_ref:
+        description: "Override arduino/arduino-router tag or ref (default: latest release)"
+        required: false
+        type: string
+      arduino_router_bridge_ref:
+        description: "Override Arduino_RouterBridge tag or version (default: latest release)"
+        required: false
+        type: string
+      arduino_rpclite_ref:
+        description: "Override Arduino_RPClite tag or ref (default: latest release)"
+        required: false
+        type: string
+      arduino_zephyr_version:
+        description: "Override arduino:zephyr version (default: latest core)"
+        required: false
+        type: string
+      dry_run:
+        description: "Run checks without opening PRs or Issues"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  resolve-upstream:
+    name: Resolve Latest Upstream Releases
+    runs-on: ubuntu-latest
+    outputs:
+      router_tag: ${{ steps.resolve.outputs.router_tag }}
+      router_version: ${{ steps.resolve.outputs.router_version }}
+      bridge_tag: ${{ steps.resolve.outputs.bridge_tag }}
+      bridge_version: ${{ steps.resolve.outputs.bridge_version }}
+      rpclite_tag: ${{ steps.resolve.outputs.rpclite_tag }}
+      rpclite_version: ${{ steps.resolve.outputs.rpclite_version }}
+      zephyr_version: ${{ steps.resolve.outputs.zephyr_version }}
+      has_updates: ${{ steps.resolve.outputs.has_updates }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Resolve latest upstream versions
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_ROUTER_REF: ${{ inputs.arduino_router_ref }}
+          INPUT_BRIDGE_REF: ${{ inputs.arduino_router_bridge_ref }}
+          INPUT_RPCLITE_REF: ${{ inputs.arduino_rpclite_ref }}
+          INPUT_ZEPHYR_VER: ${{ inputs.arduino_zephyr_version }}
+        run: |
+          arduino-cli core update-index >/dev/null
+
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          manifest = json.load(open(".github/upstream-versions.json", encoding="utf-8"))
+
+          def latest_release_tag(repo: str) -> str:
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/releases/latest", "--jq", ".tag_name"],
+                  text=True,
+              ).strip()
+              return out
+
+          def latest_zephyr_version() -> str:
+              raw = subprocess.check_output(
+                  ["arduino-cli", "core", "search", "arduino:zephyr", "--format", "json"],
+                  text=True,
+              )
+              data = json.loads(raw)
+              platforms = data.get("platforms", data) if isinstance(data, dict) else data
+              for p in platforms:
+                  if p.get("id") == "arduino:zephyr":
+                      return p.get("latest_version") or next(iter(p.get("releases", {}).keys()))
+              raise RuntimeError("arduino:zephyr not found in arduino-cli index")
+
+          router_tag = os.environ.get("INPUT_ROUTER_REF") or latest_release_tag(manifest["arduino_router"]["repo"])
+          bridge_tag = os.environ.get("INPUT_BRIDGE_REF") or latest_release_tag(manifest["arduino_router_bridge"]["repo"])
+          rpclite_tag = os.environ.get("INPUT_RPCLITE_REF") or latest_release_tag(manifest["arduino_rpclite"]["repo"])
+          zephyr_ver = os.environ.get("INPUT_ZEPHYR_VER") or latest_zephyr_version()
+
+          router_ver = router_tag.lstrip("v")
+          bridge_ver = bridge_tag.lstrip("v")
+          rpclite_ver = rpclite_tag.lstrip("v")
+          zephyr_ver = zephyr_ver.lstrip("v")
+
+          pinned = {
+              "arduino-router": manifest["arduino_router"]["version"],
+              "Arduino_RouterBridge": manifest["arduino_router_bridge"]["version"],
+              "Arduino_RPClite": manifest["arduino_rpclite"]["version"],
+              "arduino:zephyr": manifest["arduino_zephyr"]["version"],
+          }
+          resolved = {
+              "arduino-router": router_ver,
+              "Arduino_RouterBridge": bridge_ver,
+              "Arduino_RPClite": rpclite_ver,
+              "arduino:zephyr": zephyr_ver,
+          }
+
+          has_updates = any(pinned[k] != resolved[k] for k in pinned)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"router_tag={router_tag}\n")
+              out.write(f"router_version={router_ver}\n")
+              out.write(f"bridge_tag={bridge_tag}\n")
+              out.write(f"bridge_version={bridge_ver}\n")
+              out.write(f"rpclite_tag={rpclite_tag}\n")
+              out.write(f"rpclite_version={rpclite_ver}\n")
+              out.write(f"zephyr_version={zephyr_ver}\n")
+              out.write(f"has_updates={'true' if has_updates else 'false'}\n")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("### Upstream Version Resolution\n\n")
+              summary.write("| Component | Pinned | Latest |\n|---|---|---|\n")
+              for k in pinned:
+                  summary.write(f"| `{k}` | `{pinned[k]}` | `{resolved[k]}` |\n")
+          PY
+
+  interop-latest-tags:
+    name: 3-Way Interop (Latest Tags)
+    needs: resolve-upstream
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: true
+
+      - name: Run 3-way interop against latest upstream tags
+        env:
+          ARDUINO_ROUTER_REF: ${{ needs.resolve-upstream.outputs.router_tag }}
+          ARDUINO_RPCLITE_REF: ${{ needs.resolve-upstream.outputs.rpclite_tag }}
+        run: ./scripts/run-upstream-interop.sh
+
+  sketches-latest-tags:
+    name: Arduino Sketches (Latest Releases)
+    needs: resolve-upstream
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Apply resolved versions and compile all 14 sketch targets
+        env:
+          ROUTER_VER: ${{ needs.resolve-upstream.outputs.router_version }}
+          BRIDGE_VER: ${{ needs.resolve-upstream.outputs.bridge_version }}
+          RPCLITE_VER: ${{ needs.resolve-upstream.outputs.rpclite_version }}
+          ZEPHYR_VER: ${{ needs.resolve-upstream.outputs.zephyr_version }}
+        run: |
+          python3 scripts/sync-upstream-versions.py --apply \
+            --arduino-router "$ROUTER_VER" \
+            --arduino-router-bridge "$BRIDGE_VER" \
+            --arduino-rpclite "$RPCLITE_VER" \
+            --arduino-zephyr "$ZEPHYR_VER"
+
+          arduino-cli core update-index
+          arduino-cli core install "arduino:zephyr@$ZEPHYR_VER"
+          arduino-cli lib install "Arduino_RouterBridge@$BRIDGE_VER" "Arduino_RPClite@$RPCLITE_VER"
+
+          for sketch in examples/arduino/*; do
+            echo "=== Compiling $sketch (unoq) ==="
+            arduino-cli compile "$sketch"
+            echo "=== Compiling $sketch (ventunoq) ==="
+            arduino-cli compile -m ventunoq "$sketch"
+          done
+
+  report-and-bump:
+    name: Report or Open Version Bump PR
+    if: always() && needs.resolve-upstream.result == 'success'
+    needs: [resolve-upstream, interop-latest-tags, sketches-latest-tags]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Handle result
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTEROP_RESULT: ${{ needs.interop-latest-tags.result }}
+          SKETCHES_RESULT: ${{ needs.sketches-latest-tags.result }}
+          HAS_UPDATES: ${{ needs.resolve-upstream.outputs.has_updates }}
+          ROUTER_VER: ${{ needs.resolve-upstream.outputs.router_version }}
+          BRIDGE_VER: ${{ needs.resolve-upstream.outputs.bridge_version }}
+          RPCLITE_VER: ${{ needs.resolve-upstream.outputs.rpclite_version }}
+          ZEPHYR_VER: ${{ needs.resolve-upstream.outputs.zephyr_version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ "$INTEROP_RESULT" == "success" && "$SKETCHES_RESULT" == "success" ]]; then
+            # Close any open upstream-compat issue now that latest versions pass.
+            OPEN_ISSUE=$(gh issue list --label upstream-compat --state open --json number --jq '.[0].number // ""')
+            if [[ -n "$OPEN_ISSUE" ]]; then
+              gh issue close "$OPEN_ISSUE" --comment "Latest upstream releases now pass all checks: $RUN_URL"
+            fi
+
+            if [[ "$HAS_UPDATES" == "true" ]]; then
+              python3 scripts/sync-upstream-versions.py --apply \
+                --arduino-router "$ROUTER_VER" \
+                --arduino-router-bridge "$BRIDGE_VER" \
+                --arduino-rpclite "$RPCLITE_VER" \
+                --arduino-zephyr "$ZEPHYR_VER"
+
+              BRANCH="chore/upstream-version-bump"
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git checkout -B "$BRANCH"
+              git add .github/upstream-versions.json examples/arduino/*/sketch.yaml docs/arduino-q-interop.md
+              git commit -m "chore(upstream): bump verified Arduino versions"
+              git push --force origin "$BRANCH"
+
+              BODY=$(cat <<EOF
+          Automated upstream compatibility check passed against the latest Arduino releases:
+
+          - \`arduino-router\`: \`$ROUTER_VER\`
+          - \`Arduino_RouterBridge\`: \`$BRIDGE_VER\`
+          - \`Arduino_RPClite\`: \`$RPCLITE_VER\`
+          - \`arduino:zephyr\`: \`$ZEPHYR_VER\`
+
+          Verified in workflow run: $RUN_URL
+          EOF
+          )
+              EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // ""')
+              if [[ -n "$EXISTING_PR" ]]; then
+                gh pr edit "$EXISTING_PR" --body "$BODY"
+              else
+                gh pr create \
+                  --head "$BRANCH" \
+                  --base main \
+                  --title "chore(upstream): bump verified Arduino versions" \
+                  --body "$BODY"
+              fi
+            fi
+          else
+            gh label create upstream-compat --color "d93f0b" --description "Upstream Arduino compatibility check failure" --force || true
+            BODY=$(cat <<EOF
+          Scheduled upstream compatibility check failed against latest Arduino releases:
+
+          - \`interop-latest-tags\`: \`$INTEROP_RESULT\`
+          - \`sketches-latest-tags\`: \`$SKETCHES_RESULT\`
+          - \`arduino-router\`: \`$ROUTER_VER\`
+          - \`Arduino_RouterBridge\`: \`$BRIDGE_VER\`
+          - \`Arduino_RPClite\`: \`$RPCLITE_VER\`
+          - \`arduino:zephyr\`: \`$ZEPHYR_VER\`
+
+          Workflow run: $RUN_URL
+          EOF
+          )
+            OPEN_ISSUE=$(gh issue list --label upstream-compat --state open --json number --jq '.[0].number // ""')
+            if [[ -n "$OPEN_ISSUE" ]]; then
+              gh issue edit "$OPEN_ISSUE" --body "$BODY"
+              gh issue comment "$OPEN_ISSUE" --body "Still failing in latest run: $RUN_URL"
+            else
+              gh issue create \
+                --title "Upstream Arduino compatibility failure" \
+                --label upstream-compat \
+                --body "$BODY"
+            fi
+          fi
+
+  compat-upstream-main:
+    name: 3-Way Interop (Upstream main Early Warning)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: true
+
+      - name: Run 3-way interop against upstream main branches
+        id: main_interop
+        continue-on-error: true
+        env:
+          ARDUINO_ROUTER_REF: main
+          ARDUINO_RPCLITE_REF: main
+        run: ./scripts/run-upstream-interop.sh
+
+      - name: Report early warning on upstream main failure
+        if: ${{ steps.main_interop.outcome == 'failure' && inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "::warning::3-way interop failed against upstream main branches ($RUN_URL)"
+          gh label create upstream-main-warning --color "fbca04" --description "Non-blocking warning against upstream main branches" --force || true
+          OPEN_ISSUE=$(gh issue list --label upstream-main-warning --state open --json number --jq '.[0].number // ""')
+          BODY="Non-blocking 3-way interop check failed against \`arduino-router@main\` / \`Arduino_RPClite@main\`.\n\nWorkflow run: $RUN_URL"
+          if [[ -n "$OPEN_ISSUE" ]]; then
+            gh issue edit "$OPEN_ISSUE" --body "$BODY"
+          else
+            gh issue create \
+              --title "Early warning: upstream main branch interop failure" \
+              --label upstream-main-warning \
+              --body "$BODY"
+          fi

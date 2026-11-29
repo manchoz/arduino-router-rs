@@ -1,6 +1,6 @@
 # Arduino UNO Q & VENTUNO Q Interoperability Reference
 
-Verified against `arduino:zephyr` `1.1.0`, `Arduino_RouterBridge` `0.4.4`, `Arduino_RPClite` `0.3.1`, and `MsgPack` `0.4.2`.
+Verified against `arduino-router` `0.11.0`, `arduino:zephyr` `1.1.0`, `Arduino_RouterBridge` `0.4.4`, `Arduino_RPClite` `0.3.1`, and `MsgPack` `0.4.2`.
 
 ## Architecture
 
@@ -84,4 +84,13 @@ arduino-cli compile --upload examples/arduino/LedBlink
 
 # VENTUNO Q
 arduino-cli compile -m ventunoq --upload examples/arduino/LedBlink
+```
+
+## Upstream Compatibility Verification
+
+Pinned Arduino dependency versions live in [`.github/upstream-versions.json`](../.github/upstream-versions.json) and are synced across all `sketch.yaml` files and this document via `scripts/sync-upstream-versions.py`:
+
+```sh
+python3 scripts/sync-upstream-versions.py --check
+./scripts/run-upstream-interop.sh
 ```
