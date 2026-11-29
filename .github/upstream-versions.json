@@ -1,0 +1,43 @@
+{
+  "arduino_router": {
+    "repo": "arduino/arduino-router",
+    "version": "0.11.0",
+    "tag": "v0.11.0"
+  },
+  "arduino_router_bridge": {
+    "repo": "arduino-libraries/Arduino_RouterBridge",
+    "version": "0.4.4",
+    "tag": "0.4.4"
+  },
+  "arduino_rpclite": {
+    "repo": "arduino-libraries/Arduino_RPClite",
+    "version": "0.3.1",
+    "tag": "0.3.1"
+  },
+  "arduino_zephyr": {
+    "platform": "arduino:zephyr",
+    "version": "1.1.0"
+  },
+  "sketch_libraries": {
+    "MsgPack": {
+      "repo": "hideakitai/MsgPack",
+      "version": "0.4.2",
+      "tag": "v0.4.2"
+    },
+    "DebugLog": {
+      "repo": "hideakitai/DebugLog",
+      "version": "0.8.4",
+      "tag": "v0.8.4"
+    },
+    "ArxTypeTraits": {
+      "repo": "hideakitai/ArxTypeTraits",
+      "version": "0.3.2",
+      "tag": "v0.3.2"
+    },
+    "ArxContainer": {
+      "repo": "hideakitai/ArxContainer",
+      "version": "0.7.0",
+      "tag": "v0.7.0"
+    }
+  }
+}

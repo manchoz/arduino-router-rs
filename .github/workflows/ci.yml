@@ -17,6 +17,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify upstream version manifest sync
+        run: python3 scripts/sync-upstream-versions.py --check
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -47,3 +50,98 @@ jobs:
           RUSTDOCFLAGS="-D warnings" cargo doc --no-default-features --no-deps
           RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
           RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
+
+  upstream-interop:
+    name: 3-Way Upstream Interop (Pinned)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: true
+
+      - name: Cache compiled upstream binaries
+        uses: actions/cache@v4
+        with:
+          path: target/upstream-interop/bin
+          key: ${{ runner.os }}-upstream-bins-${{ hashFiles('.github/upstream-versions.json', 'tests/interop/**', 'scripts/build-rpclite-peer.sh') }}
+
+      - name: Run 3-way Rust <-> arduino-router <-> Arduino_RPClite suite
+        run: ./scripts/run-upstream-interop.sh
+
+  arduino-sketches:
+    name: Arduino Sketches (Pinned)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Cache Arduino cores and libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: ${{ runner.os }}-arduino-${{ hashFiles('.github/upstream-versions.json') }}
+
+      - name: Install pinned Arduino core and libraries
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+
+          m = json.load(open(".github/upstream-versions.json", encoding="utf-8"))
+          zephyr = m["arduino_zephyr"]["version"]
+          libs = [
+              f"Arduino_RouterBridge@{m['arduino_router_bridge']['version']}",
+              f"Arduino_RPClite@{m['arduino_rpclite']['version']}",
+          ] + [f"{name}@{info['version']}" for name, info in m["sketch_libraries"].items()]
+
+          subprocess.run(["arduino-cli", "core", "update-index"], check=True)
+          subprocess.run(["arduino-cli", "core", "install", f"arduino:zephyr@{zephyr}"], check=True)
+          subprocess.run(["arduino-cli", "lib", "install", *libs], check=True)
+          PY
+
+      - name: Determine sketch matrix scope
+        id: scope
+        run: |
+          FULL="false"
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            FULL="true"
+          elif git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(examples/arduino/|\.github/upstream-versions\.json$)'; then
+            FULL="true"
+          fi
+          echo "full_ventunoq=$FULL" >> "$GITHUB_OUTPUT"
+
+      - name: Compile sketches
+        run: |
+          for sketch in examples/arduino/*; do
+            echo "=== Compiling $sketch (unoq) ==="
+            arduino-cli compile "$sketch"
+          done
+
+          if [[ "${{ steps.scope.outputs.full_ventunoq }}" == "true" ]]; then
+            for sketch in examples/arduino/*; do
+              echo "=== Compiling $sketch (ventunoq) ==="
+              arduino-cli compile -m ventunoq "$sketch"
+            done
+          else
+            for sketch in examples/arduino/LedBlink examples/arduino/SerdeConfig; do
+              echo "=== Compiling $sketch (ventunoq) ==="
+              arduino-cli compile -m ventunoq "$sketch"
+            done
+          fi
