@@ -1,6 +1,6 @@
 # Arduino UNO Q & VENTUNO Q Interoperability Reference
 
-Verified against `arduino-router` `0.11.0`, `arduino:zephyr` `1.1.0`, `Arduino_RouterBridge` `0.4.4`, `Arduino_RPClite` `0.3.1`, and `MsgPack` `0.4.2`.
+Verified against `arduino-router` `0.11.0`, `arduino:zephyr` `1.1.0`, `Arduino_RouterBridge` `0.4.4`, `Arduino_RPClite` `0.4.0`, and `MsgPack` `0.4.2`.
 
 ## Architecture
 
