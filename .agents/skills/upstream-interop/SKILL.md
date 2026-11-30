@@ -53,3 +53,9 @@ python3 scripts/sync-upstream-versions.py --check
    - `go.bug.st/serial.Open` requires a raw PTY (`openpty` + `cfmakeraw`), not a pipe/FIFO.
    - Wait for `"Opened serial connection"` in `arduino-router --verbose` stderr before signaling `rpclite_peer` (`GO\n`) to send `$/reset` and `$/register`, preventing `tcsetattr` races.
    - Keep Unix socket paths short under `/tmp` to stay well below macOS's 104-byte `sun_path` limit.
+4. **CI caching & `Swatinem/rust-cache@v2` (`WORK_DIR` isolation):**
+   - In GitHub Actions jobs using `Swatinem/rust-cache@v2`, always set `WORK_DIR: ${{ runner.temp }}/upstream-interop` (never `target/upstream-interop`). `rust-cache` prunes non-Cargo files under `target/` and leaves empty `.git/` directory skeletons that break subsequent checkouts.
+   - In `scripts/run-upstream-interop.sh`, validate `$dest/.git/HEAD` and `$dest/.git/config` with explicit `--git-dir`/`--work-tree` so `git` can never walk up into the parent repository, and `rm -rf "$dest"` before cloning if invalid.
+5. **`upstream-compat.yml` automated PR creation:**
+   - Opening the version-bump PR with `GITHUB_TOKEN` requires enabling **Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and approve pull requests"** in addition to `pull-requests: write` in YAML.
+   - PRs created with `GITHUB_TOKEN` do not auto-trigger `on: pull_request` workflows (`ci.yml`); close/reopen the PR or push a commit if you want `ci.yml` to run on it.

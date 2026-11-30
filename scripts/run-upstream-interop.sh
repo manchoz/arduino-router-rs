@@ -30,10 +30,14 @@ clone_or_update() {
   local ref="$2"
   local dest="$3"
 
-  if [[ -d "$dest/.git" ]]; then
-    git -C "$dest" fetch --depth 1 origin "$ref" >/dev/null 2>&1 || git -C "$dest" fetch --tags --depth 1 origin >/dev/null 2>&1
-    git -C "$dest" checkout -q --force FETCH_HEAD 2>/dev/null || git -C "$dest" checkout -q --force "$ref"
+  if [[ -f "$dest/.git/HEAD" && -f "$dest/.git/config" ]] &&
+     git --git-dir="$dest/.git" --work-tree="$dest" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git --git-dir="$dest/.git" --work-tree="$dest" fetch --depth 1 origin "$ref" >/dev/null 2>&1 ||
+      git --git-dir="$dest/.git" --work-tree="$dest" fetch --tags --depth 1 origin >/dev/null 2>&1
+    git --git-dir="$dest/.git" --work-tree="$dest" checkout -q --force FETCH_HEAD 2>/dev/null ||
+      git --git-dir="$dest/.git" --work-tree="$dest" checkout -q --force "$ref"
   else
+    rm -rf "$dest"
     mkdir -p "$(dirname "$dest")"
     git clone --depth 1 --branch "$ref" "https://github.com/$repo.git" "$dest"
   fi

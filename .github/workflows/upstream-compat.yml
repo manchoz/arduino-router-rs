@@ -152,6 +152,7 @@ jobs:
 
       - name: Run 3-way interop against latest upstream tags
         env:
+          WORK_DIR: ${{ runner.temp }}/upstream-interop
           ARDUINO_ROUTER_REF: ${{ needs.resolve-upstream.outputs.router_tag }}
           ARDUINO_RPCLITE_REF: ${{ needs.resolve-upstream.outputs.rpclite_tag }}
         run: ./scripts/run-upstream-interop.sh
@@ -308,6 +309,7 @@ jobs:
         id: main_interop
         continue-on-error: true
         env:
+          WORK_DIR: ${{ runner.temp }}/upstream-interop
           ARDUINO_ROUTER_REF: main
           ARDUINO_RPCLITE_REF: main
         run: ./scripts/run-upstream-interop.sh
